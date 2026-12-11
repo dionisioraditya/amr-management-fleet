@@ -98,6 +98,8 @@ export default function MapStudio({
                         map={pixelEditor.editingMap}
                         canvasRef={pixelEditor.canvasRef}
                         isImageLoaded={pixelEditor.isImageLoaded}
+                        activeTool={pixelEditor.activeTool}
+                        shapeDraft={pixelEditor.shapeDraft}
                         brushMode={pixelEditor.brushMode}
                         brushSize={pixelEditor.brushSize}
                         brushShape={pixelEditor.brushShape}
@@ -168,6 +170,8 @@ export default function MapStudio({
                     {pixelEditor.editingMap ? (
                         <MapEditorSidebar
                             map={pixelEditor.editingMap}
+                            activeTool={pixelEditor.activeTool}
+                            onActiveToolChange={pixelEditor.setActiveTool}
                             brushMode={pixelEditor.brushMode}
                             onBrushModeChange={pixelEditor.setBrushMode}
                             brushSize={pixelEditor.brushSize}

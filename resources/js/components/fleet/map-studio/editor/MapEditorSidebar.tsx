@@ -2,12 +2,16 @@ import React from 'react';
 import type { FacilityMap } from '@/types';
 import {
     MAP_BRUSH_OPTIONS,
+    MAP_EDITOR_TOOL_OPTIONS,
     type MapBrushMode,
     type MapBrushShape,
+    type MapEditorTool,
 } from '@/types/map-editor';
 
 interface MapEditorSidebarProps {
     map: FacilityMap;
+    activeTool: MapEditorTool;
+    onActiveToolChange: (tool: MapEditorTool) => void;
     brushMode: MapBrushMode;
     onBrushModeChange: (mode: MapBrushMode) => void;
     brushSize: number;
@@ -28,6 +32,8 @@ interface MapEditorSidebarProps {
 
 export function MapEditorSidebar({
     map,
+    activeTool,
+    onActiveToolChange,
     brushMode,
     onBrushModeChange,
     brushSize,
@@ -84,6 +90,38 @@ export function MapEditorSidebar({
                 </div>
             </div>
 
+            {/* Drawing Tool Selector */}
+            <div className="rounded-xl border border-slate-200/80 bg-white p-space-md shadow-xs">
+                <div className="mb-2 flex items-center justify-between">
+                    <span className="font-label-sm text-[10px] font-bold tracking-wider text-primary uppercase">
+                        Drawing Tool
+                    </span>
+                    {activeTool === 'line' && (
+                        <span className="font-mono text-[10px] font-semibold text-primary">
+                            Shift: snap 0°/45°/90°
+                        </span>
+                    )}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-surface-container-low p-1">
+                    {MAP_EDITOR_TOOL_OPTIONS.map((opt) => (
+                        <button
+                            key={opt.tool}
+                            type="button"
+                            onClick={() => onActiveToolChange(opt.tool)}
+                            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-label-sm text-xs transition ${
+                                activeTool === opt.tool
+                                    ? 'bg-primary font-bold text-white shadow-2xs'
+                                    : 'text-on-surface-variant hover:text-on-surface'
+                            }`}
+                        >
+                            <span className="material-symbols-outlined text-[15px]">{opt.icon}</span>
+                            <span>{opt.label}</span>
+                            <span className="font-mono text-[9px] opacity-75">({opt.shortcut})</span>
+                        </button>
+                    ))}
+                </div>
+            </div>
+
             {/* 3-State ROS 2 Occupancy Brush Selector */}
             <div className="rounded-xl border border-slate-200/80 bg-white p-space-md shadow-xs">
                 <div className="mb-2.5 font-label-sm text-[10px] font-bold tracking-wider text-primary uppercase">
@@ -127,46 +165,46 @@ export function MapEditorSidebar({
             </div>
 
             {/* Brush Size & Shape */}
-            <div className="rounded-xl border border-slate-200/80 bg-white p-space-md shadow-xs">
-                <div className="mb-2 flex items-center justify-between">
-                    <span className="font-label-sm text-[10px] font-bold tracking-wider text-primary uppercase">
-                        Brush Geometry
-                    </span>
-                    <span className="font-mono text-xs font-bold text-on-surface">
-                        {brushSize} px ({brushMeters}m)
-                    </span>
-                </div>
-                <input
-                    type="range"
-                    min={1}
-                    max={30}
-                    step={1}
-                    value={brushSize}
-                    onChange={(e) => onBrushSizeChange(Number(e.target.value))}
-                    className="w-full cursor-pointer accent-primary"
-                />
-                <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="font-label-sm text-xs text-tertiary">
-                        Tip Shape
-                    </span>
-                    <div className="flex items-center gap-1 rounded-lg bg-surface-container-low p-1">
-                        {(['circle', 'square'] as const).map((shape) => (
-                            <button
-                                key={shape}
-                                type="button"
-                                onClick={() => onBrushShapeChange(shape)}
-                                className={`cursor-pointer rounded-md px-3 py-1 font-label-sm text-xs capitalize transition ${
-                                    brushShape === shape
-                                        ? 'bg-primary font-bold text-white shadow-2xs'
-                                        : 'text-on-surface-variant hover:text-on-surface'
-                                }`}
-                            >
-                                {shape}
-                            </button>
-                        ))}
+            {activeTool !== 'rect' && (
+                <div className="rounded-xl border border-slate-200/80 bg-white p-space-md shadow-xs">
+                    <div className="mb-2 flex items-center justify-between">
+                        <span className="font-label-sm text-[10px] font-bold tracking-wider text-primary uppercase">
+                            {activeTool === 'line' ? 'Line Thickness' : 'Brush Geometry'}
+                        </span>
+                        <span className="font-mono text-xs font-bold text-on-surface">
+                            {brushSize} px ({brushMeters}m)
+                        </span>
+                    </div>
+                    <input
+                        type="range"
+                        min={1}
+                        max={30}
+                        step={1}
+                        value={brushSize}
+                        onChange={(e) => onBrushSizeChange(Number(e.target.value))}
+                        className="w-full cursor-pointer accent-primary"
+                    />
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                        <span className="font-label-sm text-xs text-tertiary">Tip Shape</span>
+                        <div className="flex items-center gap-1 rounded-lg bg-surface-container-low p-1">
+                            {(['circle', 'square'] as const).map((shape) => (
+                                <button
+                                    key={shape}
+                                    type="button"
+                                    onClick={() => onBrushShapeChange(shape)}
+                                    className={`cursor-pointer rounded-md px-3 py-1 font-label-sm text-xs capitalize transition ${
+                                        brushShape === shape
+                                            ? 'bg-primary font-bold text-white shadow-2xs'
+                                            : 'text-on-surface-variant hover:text-on-surface'
+                                    }`}
+                                >
+                                    {shape}
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 </div>
-            </div>
+            )}
 
             {/* History & Save */}
             <div className="rounded-xl border border-slate-200/80 bg-white p-space-md shadow-xs">
@@ -179,59 +217,28 @@ export function MapEditorSidebar({
                     </span>
                 </div>
                 <div className="mb-3 grid grid-cols-2 gap-2">
-                    <button
-                        type="button"
-                        disabled={!canUndo}
-                        onClick={onUndo}
-                        className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-surface-container-low px-3 py-2 font-label-sm text-xs font-semibold text-on-surface transition hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">
-                            undo
-                        </span>
+                    <button type="button" disabled={!canUndo} onClick={onUndo} className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-surface-container-low px-3 py-2 font-label-sm text-xs font-semibold text-on-surface transition hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40">
+                        <span className="material-symbols-outlined text-[16px]">undo</span>
                         <span>Undo</span>
                     </button>
-                    <button
-                        type="button"
-                        disabled={!canRedo}
-                        onClick={onRedo}
-                        className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-surface-container-low px-3 py-2 font-label-sm text-xs font-semibold text-on-surface transition hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">
-                            redo
-                        </span>
+                    <button type="button" disabled={!canRedo} onClick={onRedo} className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-surface-container-low px-3 py-2 font-label-sm text-xs font-semibold text-on-surface transition hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40">
+                        <span className="material-symbols-outlined text-[16px]">redo</span>
                         <span>Redo</span>
                     </button>
                 </div>
-
                 <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        disabled={isSaving || !isDirty}
-                        onClick={onSave}
-                        className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 font-label-md text-xs font-bold tracking-wider text-white uppercase shadow-xs transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">
-                            save
-                        </span>
-                        <span>
-                            {isSaving ? 'Syncing...' : 'Save (.png + .pgm)'}
-                        </span>
+                    <button type="button" disabled={isSaving || !isDirty} onClick={onSave} className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 font-label-md text-xs font-bold tracking-wider text-white uppercase shadow-xs transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
+                        <span className="material-symbols-outlined text-[16px]">save</span>
+                        <span>{isSaving ? 'Syncing...' : 'Save (.png + .pgm)'}</span>
                     </button>
-                    <button
-                        type="button"
-                        disabled={isSaving}
-                        onClick={onClose}
-                        className="cursor-pointer rounded-xl border border-slate-200 px-3.5 py-2.5 font-label-md text-xs font-semibold text-on-surface-variant transition hover:bg-surface-container-low"
-                    >
+                    <button type="button" disabled={isSaving} onClick={onClose} className="cursor-pointer rounded-xl border border-slate-200 px-3.5 py-2.5 font-label-md text-xs font-semibold text-on-surface-variant transition hover:bg-surface-container-low">
                         Cancel
                     </button>
                 </div>
             </div>
-
-            {/* Navigation Tips */}
             <div className="rounded-xl border border-slate-200/60 bg-white/80 px-3.5 py-2.5 font-mono text-[10px] text-tertiary">
-                <div>• Scroll Wheel: Zoom in/out (up to 24× pixel level)</div>
-                <div>• Space + Drag or Middle Click: Pan map</div>
+                <div>• B / L / R: Switch Brush, Line, Box Fill (Shift = 45°/90° Line)</div>
+                <div>• Scroll: Zoom • Space + Drag / Middle Click: Pan</div>
                 <div>• Ctrl+Z / Ctrl+Shift+Z: Undo / Redo stroke</div>
             </div>
         </div>

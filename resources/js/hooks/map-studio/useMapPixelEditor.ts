@@ -2,12 +2,15 @@ import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { canvasToPngBlob, drawBrushStroke } from '@/lib/map-editor/pixel-brush';
+import { drawFilledRect, snapLineEndpoint } from '@/lib/map-editor/pixel-shapes';
 import type { FacilityMap } from '@/types';
 import {
     ROS_OCCUPANCY_VALUE,
     type MapBrushMode,
     type MapBrushShape,
+    type MapEditorTool,
     type MapPixelCoord,
+    type MapShapeDraft,
 } from '@/types/map-editor';
 
 const MAX_HISTORY_SNAPSHOTS = 30;
@@ -22,9 +25,11 @@ function cloneImageData(src: ImageData): ImageData {
 
 export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
     const [editingMap, setEditingMap] = useState<FacilityMap | null>(null);
+    const [activeTool, setActiveTool] = useState<MapEditorTool>('brush');
     const [brushMode, setBrushMode] = useState<MapBrushMode>('free');
     const [brushSize, setBrushSize] = useState<number>(4);
     const [brushShape, setBrushShape] = useState<MapBrushShape>('circle');
+    const [shapeDraft, setShapeDraft] = useState<MapShapeDraft | null>(null);
     const [isDirty, setIsDirty] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isImageLoaded, setIsImageLoaded] = useState(false);
@@ -36,6 +41,7 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
     const cursorRef = useRef<number>(0);
     const isDrawingRef = useRef(false);
     const lastPixelRef = useRef<MapPixelCoord | null>(null);
+    const shapeDraftRef = useRef<MapShapeDraft | null>(null);
     const workingImageRef = useRef<ImageData | null>(null);
 
     const syncHistoryState = useCallback((cursor: number, count: number) => {
@@ -44,7 +50,6 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
         setHistoryCount(count);
     }, []);
 
-    // Load map image into canvas and capture initial undo snapshot
     useEffect(() => {
         if (!editingMap?.image_url) {
             setIsImageLoaded(false);
@@ -56,7 +61,6 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
 
         let cancelled = false;
         setIsImageLoaded(false);
-
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload = () => {
@@ -82,17 +86,13 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
             if (!cancelled) toast.error('Failed to load map raster image for editing.');
         };
         img.src = editingMap.image_url;
-
-        return () => {
-            cancelled = true;
-        };
+        return () => { cancelled = true; };
     }, [editingMap, syncHistoryState]);
 
     const applySnapshotAt = useCallback(
         (targetIndex: number) => {
-            const canvas = canvasRef.current;
             const snapshot = historyRef.current[targetIndex];
-            const ctx = canvas?.getContext('2d', { willReadFrequently: true });
+            const ctx = canvasRef.current?.getContext('2d', { willReadFrequently: true });
             if (!ctx || !snapshot) return;
 
             ctx.putImageData(snapshot, 0, 0);
@@ -114,19 +114,31 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
     useEffect(() => {
         if (!editingMap) return;
         const onKeyDown = (e: KeyboardEvent) => {
-            if (!(e.ctrlKey || e.metaKey)) return;
+            const tag = (e.target as HTMLElement | null)?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
             const key = e.key.toLowerCase();
-            if (key === 'z' && !e.shiftKey) {
-                e.preventDefault();
-                undo();
-            } else if ((key === 'z' && e.shiftKey) || key === 'y') {
-                e.preventDefault();
-                redo();
+
+            if (e.ctrlKey || e.metaKey) {
+                if (key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+                else if ((key === 'z' && e.shiftKey) || key === 'y') { e.preventDefault(); redo(); }
+                return;
             }
+            if (key === 'b') setActiveTool('brush');
+            else if (key === 'l') setActiveTool('line');
+            else if (key === 'r') setActiveTool('rect');
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [editingMap, undo, redo]);
+
+    const pushHistorySnapshot = useCallback((buffer: ImageData) => {
+        const nextHistory = historyRef.current.slice(0, cursorRef.current + 1);
+        nextHistory.push(cloneImageData(buffer));
+        if (nextHistory.length > MAX_HISTORY_SNAPSHOTS) nextHistory.shift();
+        historyRef.current = nextHistory;
+        syncHistoryState(nextHistory.length - 1, nextHistory.length);
+        setIsDirty(true);
+    }, [syncHistoryState]);
 
     const paintSegment = useCallback(
         (from: MapPixelCoord, to: MapPixelCoord) => {
@@ -144,57 +156,71 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
         [brushMode, brushSize, brushShape],
     );
 
-    const beginStroke = useCallback(
-        (px: number, py: number) => {
-            if (!isImageLoaded) return;
-            isDrawingRef.current = true;
-            const pt = { x: px, y: py };
+    const beginStroke = useCallback((px: number, py: number) => {
+        if (!isImageLoaded) return;
+        isDrawingRef.current = true;
+        const pt = { x: px, y: py };
+
+        if (activeTool === 'brush') {
             lastPixelRef.current = pt;
             paintSegment(pt, pt);
-        },
-        [isImageLoaded, paintSegment],
-    );
+            return;
+        }
+        const draft = { start: pt, end: pt };
+        shapeDraftRef.current = draft;
+        setShapeDraft(draft);
+    }, [isImageLoaded, activeTool, paintSegment]);
 
-    const continueStroke = useCallback(
-        (px: number, py: number) => {
-            if (!isDrawingRef.current || !lastPixelRef.current) return;
-            const next = { x: px, y: py };
-            paintSegment(lastPixelRef.current, next);
-            lastPixelRef.current = next;
-        },
-        [paintSegment],
-    );
+    const continueStroke = useCallback((px: number, py: number, shiftKey = false) => {
+        if (!isDrawingRef.current) return;
+        const pt = { x: px, y: py };
+
+        if (activeTool === 'brush') {
+            if (!lastPixelRef.current) return;
+            paintSegment(lastPixelRef.current, pt);
+            lastPixelRef.current = pt;
+            return;
+        }
+        if (!shapeDraftRef.current) return;
+        const end = activeTool === 'line' ? snapLineEndpoint(shapeDraftRef.current.start, pt, shiftKey) : pt;
+        const nextDraft = { start: shapeDraftRef.current.start, end };
+        shapeDraftRef.current = nextDraft;
+        setShapeDraft(nextDraft);
+    }, [activeTool, paintSegment]);
 
     const endStroke = useCallback(() => {
         if (!isDrawingRef.current) return;
         isDrawingRef.current = false;
         lastPixelRef.current = null;
-        const buffer = workingImageRef.current;
-        if (!buffer) return;
 
-        const nextHistory = historyRef.current.slice(0, cursorRef.current + 1);
-        nextHistory.push(cloneImageData(buffer));
-        if (nextHistory.length > MAX_HISTORY_SNAPSHOTS) nextHistory.shift();
-        historyRef.current = nextHistory;
-        syncHistoryState(nextHistory.length - 1, nextHistory.length);
-        setIsDirty(true);
-    }, [syncHistoryState]);
+        const buffer = workingImageRef.current;
+        const ctx = canvasRef.current?.getContext('2d', { willReadFrequently: true });
+        if (!buffer || !ctx) return;
+
+        if (activeTool !== 'brush' && shapeDraftRef.current) {
+            const { start, end } = shapeDraftRef.current;
+            if (activeTool === 'line') {
+                drawBrushStroke(buffer.data, buffer.width, buffer.height, start.x, start.y, end.x, end.y, brushSize, ROS_OCCUPANCY_VALUE[brushMode], brushShape);
+            } else {
+                drawFilledRect(buffer.data, buffer.width, buffer.height, start, end, ROS_OCCUPANCY_VALUE[brushMode]);
+            }
+            ctx.putImageData(buffer, 0, 0);
+            shapeDraftRef.current = null;
+            setShapeDraft(null);
+        }
+        pushHistorySnapshot(buffer);
+    }, [activeTool, brushMode, brushSize, brushShape, pushHistorySnapshot]);
 
     const openEditor = useCallback((map: FacilityMap) => {
-        if (!map.image_url) {
-            toast.warning('Pixel editor is only available for raster (.pgm/.png) maps.');
-            return;
-        }
+        if (!map.image_url) { toast.warning('Pixel editor is only available for raster (.pgm/.png) maps.'); return; }
         setEditingMap(map);
         setIsDirty(false);
     }, []);
 
     const closeEditor = useCallback(() => {
-        setEditingMap(null);
-        setIsDirty(false);
-        setIsImageLoaded(false);
-        historyRef.current = [];
-        workingImageRef.current = null;
+        setEditingMap(null); setShapeDraft(null); shapeDraftRef.current = null;
+        setIsDirty(false); setIsImageLoaded(false);
+        historyRef.current = []; workingImageRef.current = null;
         syncHistoryState(0, 0);
     }, [syncHistoryState]);
 
@@ -205,36 +231,21 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
             const blob = await canvasToPngBlob(canvasRef.current);
             const formData = new FormData();
             formData.append('image', blob, 'map_edit.png');
-
-            const response = await fetch(`/api/maps/${editingMap.id}/raster`, {
-                method: 'POST',
-                headers: { Accept: 'application/json' },
-                body: formData,
-            });
+            const response = await fetch(`/api/maps/${editingMap.id}/raster`, { method: 'POST', headers: { Accept: 'application/json' }, body: formData });
             const json = await response.json();
-
-            if (!response.ok || !json.data) {
-                toast.error(json?.message ?? 'Failed to save edited map raster.');
-                return;
-            }
-
+            if (!response.ok || !json.data) { toast.error(json?.message ?? 'Failed to save edited map raster.'); return; }
             toast.success(json.message ?? 'Map raster saved & synced to .pgm.');
-            onMapSaved(json.data);
-            setEditingMap(json.data);
-            setIsDirty(false);
+            onMapSaved(json.data); setEditingMap(json.data); setIsDirty(false);
             router.reload({ only: ['maps', 'selectedMap'] });
-        } catch {
-            toast.error('Network error while saving edited map.');
-        } finally {
-            setIsSaving(false);
-        }
+        } catch { toast.error('Network error while saving edited map.'); }
+        finally { setIsSaving(false); }
     }, [editingMap, onMapSaved]);
 
     return {
-        editingMap, canvasRef, brushMode, setBrushMode, brushSize, setBrushSize,
-        brushShape, setBrushShape, isDirty, isSaving, isImageLoaded,
-        canUndo: historyCursor > 0, canRedo: historyCursor < historyCount - 1,
-        historyCursor, historyCount, openEditor, closeEditor,
-        beginStroke, continueStroke, endStroke, undo, redo, saveEditedMap,
+        editingMap, canvasRef, activeTool, setActiveTool, shapeDraft,
+        brushMode, setBrushMode, brushSize, setBrushSize, brushShape, setBrushShape,
+        isDirty, isSaving, isImageLoaded, canUndo: historyCursor > 0,
+        canRedo: historyCursor < historyCount - 1, historyCursor, historyCount,
+        openEditor, closeEditor, beginStroke, continueStroke, endStroke, undo, redo, saveEditedMap,
     };
 }

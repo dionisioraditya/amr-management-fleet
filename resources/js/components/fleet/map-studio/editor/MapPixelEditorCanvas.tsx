@@ -4,18 +4,23 @@ import {
     ROS_OCCUPANCY_VALUE,
     type MapBrushMode,
     type MapBrushShape,
+    type MapEditorTool,
     type MapPixelCoord,
+    type MapShapeDraft,
 } from '@/types/map-editor';
+import { MapEditorGhostOverlay } from './MapEditorGhostOverlay';
 
 interface MapPixelEditorCanvasProps {
     map: FacilityMap;
     canvasRef: React.RefObject<HTMLCanvasElement | null>;
     isImageLoaded: boolean;
+    activeTool: MapEditorTool;
+    shapeDraft: MapShapeDraft | null;
     brushMode: MapBrushMode;
     brushSize: number;
     brushShape: MapBrushShape;
     onBeginStroke: (px: number, py: number) => void;
-    onContinueStroke: (px: number, py: number) => void;
+    onContinueStroke: (px: number, py: number, shiftKey?: boolean) => void;
     onEndStroke: () => void;
 }
 
@@ -25,6 +30,8 @@ export function MapPixelEditorCanvas({
     map,
     canvasRef,
     isImageLoaded,
+    activeTool,
+    shapeDraft,
     brushMode,
     brushSize,
     brushShape,
@@ -156,7 +163,7 @@ export function MapPixelEditorCanvas({
             });
             return;
         }
-        if (pt) onContinueStroke(pt.x, pt.y);
+        if (pt) onContinueStroke(pt.x, pt.y, e.shiftKey);
     };
 
     const handleMouseUp = () => {
@@ -202,8 +209,18 @@ export function MapPixelEditorCanvas({
                 }}
                 className="pointer-events-none block border border-slate-400 bg-white shadow-xl"
             />
-
-            {hoverClient && !spacePressed && !isPanning && isImageLoaded && (
+            <MapEditorGhostOverlay
+                activeTool={activeTool}
+                shapeDraft={shapeDraft}
+                brushMode={brushMode}
+                brushSize={brushSize}
+                brushShape={brushShape}
+                canvasWidth={canvasRef.current?.width ?? map.width_px ?? 0}
+                canvasHeight={canvasRef.current?.height ?? map.height_px ?? 0}
+                pan={pan}
+                zoom={zoom}
+            />
+            {hoverClient && !spacePressed && !isPanning && isImageLoaded && activeTool !== 'rect' && (
                 <div
                     className="pointer-events-none fixed z-10 border-2 border-primary shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
                     style={{
@@ -219,37 +236,15 @@ export function MapPixelEditorCanvas({
             )}
 
             <div className="pointer-events-auto absolute right-4 bottom-4 z-20 flex items-center gap-3 rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2 font-mono text-xs text-on-surface shadow-md backdrop-blur-md">
-                <span>
-                    PX: <strong>{hoverPixel ? `[${hoverPixel.x}, ${hoverPixel.y}]` : '[—, —]'}</strong>
-                </span>
+                <span>PX: <strong>{hoverPixel ? `[${hoverPixel.x}, ${hoverPixel.y}]` : '[—, —]'}</strong></span>
                 <span className="text-slate-300">|</span>
-                <span>
-                    WORLD: <strong>({worldX}m, {worldY}m)</strong>
-                </span>
+                <span>WORLD: <strong>({worldX}m, {worldY}m)</strong></span>
                 <span className="text-slate-300">|</span>
                 <div className="flex items-center gap-1">
-                    <button
-                        type="button"
-                        onClick={() => setZoom((z) => Math.max(0.5, Number((z / 1.25).toFixed(2))))}
-                        className="cursor-pointer rounded bg-surface-container-low px-2 py-0.5 font-bold hover:bg-surface-container-high"
-                    >
-                        −
-                    </button>
+                    <button type="button" onClick={() => setZoom((z) => Math.max(0.5, Number((z / 1.25).toFixed(2))))} className="cursor-pointer rounded bg-surface-container-low px-2 py-0.5 font-bold hover:bg-surface-container-high">−</button>
                     <span className="min-w-[48px] text-center font-bold text-primary">{Math.round(zoom * 100)}%</span>
-                    <button
-                        type="button"
-                        onClick={() => setZoom((z) => Math.min(24, Number((z * 1.25).toFixed(2))))}
-                        className="cursor-pointer rounded bg-surface-container-low px-2 py-0.5 font-bold hover:bg-surface-container-high"
-                    >
-                        +
-                    </button>
-                    <button
-                        type="button"
-                        onClick={fitCanvasToViewport}
-                        className="ml-1 cursor-pointer rounded bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary hover:bg-primary hover:text-white"
-                    >
-                        Fit
-                    </button>
+                    <button type="button" onClick={() => setZoom((z) => Math.min(24, Number((z * 1.25).toFixed(2))))} className="cursor-pointer rounded bg-surface-container-low px-2 py-0.5 font-bold hover:bg-surface-container-high">+</button>
+                    <button type="button" onClick={fitCanvasToViewport} className="ml-1 cursor-pointer rounded bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary hover:bg-primary hover:text-white">Fit</button>
                 </div>
             </div>
         </div>

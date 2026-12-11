@@ -2,9 +2,16 @@ export type MapBrushMode = 'free' | 'occupied' | 'unknown';
 
 export type MapBrushShape = 'circle' | 'square';
 
+export type MapEditorTool = 'brush' | 'line' | 'rect';
+
 export interface MapPixelCoord {
     x: number;
     y: number;
+}
+
+export interface MapShapeDraft {
+    start: MapPixelCoord;
+    end: MapPixelCoord;
 }
 
 /**
@@ -18,6 +25,17 @@ export const ROS_OCCUPANCY_VALUE: Record<MapBrushMode, number> = {
     occupied: 0,
     unknown: 205,
 };
+
+export const MAP_EDITOR_TOOL_OPTIONS: Array<{
+    tool: MapEditorTool;
+    label: string;
+    shortcut: string;
+    icon: string;
+}> = [
+    { tool: 'brush', label: 'Brush', shortcut: 'B', icon: 'brush' },
+    { tool: 'line', label: 'Line', shortcut: 'L', icon: 'diagonal_line' },
+    { tool: 'rect', label: 'Box Fill', shortcut: 'R', icon: 'rectangle' },
+];
 
 export const MAP_BRUSH_OPTIONS: Array<{
     mode: MapBrushMode;
