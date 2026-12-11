@@ -122,7 +122,35 @@ graph LR
 
 ## 🚀 Quick Start Guide
 
-### Prerequisites
+### Option A: Docker Compose (Recommended — Cross-Platform)
+
+Run on Linux, macOS, or Windows without installing PHP, Composer, or Node.js locally:
+
+```bash
+# Ready-to-run mode (auto-builds assets, migrates & seeds SQLite)
+docker compose up -d --build
+```
+
+Visit **`http://localhost:8000`** in your browser.
+
+For local development with Vite Hot Module Replacement (HMR):
+```bash
+docker compose --profile dev up --build
+```
+
+Optional instant public HTTPS access via Cloudflare Tunnel:
+```bash
+# Pair with default 'app' service:
+docker compose --profile tunnel up -d
+docker compose logs -f tunnel
+
+# Or pair with 'dev' service:
+TUNNEL_TARGET=dev docker compose --profile dev --profile tunnel up -d
+```
+
+### Option B: Manual Local Setup
+
+#### Prerequisites
 - **PHP** $\ge 8.3$ (e.g., via [Laravel Herd](https://herd.laravel.com/) or system PHP)
 - **Composer** $\ge 2.2$
 - **Node.js** $\ge 20$ & **npm**

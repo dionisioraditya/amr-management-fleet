@@ -29,6 +29,9 @@ export default defineConfig({
         }),
     ],
     server: {
+        ...(process.env.VITE_HMR_HOST
+            ? { hmr: { host: process.env.VITE_HMR_HOST } }
+            : {}),
         watch: {
             ignored: [
                 '**/.agents/**',

@@ -1,0 +1,59 @@
+services:
+  app:
+    build:
+      context: .
+      target: app
+    container_name: agv-dashboard-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      APP_URL: ${APP_URL:-http://localhost:8000}
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /var/www/html/storage/database/database.sqlite
+      SEED_ON_EMPTY: ${SEED_ON_EMPTY:-true}
+    volumes:
+      - agv_sqlite_data:/var/www/html/storage/database
+      - agv_storage_public:/var/www/html/storage/app/public
+
+  dev:
+    profiles: ["dev"]
+    build:
+      context: .
+      target: dev
+    container_name: agv-dashboard-dev
+    ports:
+      - "${APP_PORT:-8000}:8000"
+      - "${VITE_PORT:-5173}:5173"
+    environment:
+      APP_DOCKER_MODE: dev
+      APP_URL: ${APP_URL:-http://localhost:8000}
+      VITE_HMR_HOST: ${VITE_HMR_HOST:-localhost}
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /var/www/html/database/database.sqlite
+      SEED_ON_EMPTY: ${SEED_ON_EMPTY:-true}
+    volumes:
+      - .:/var/www/html
+      - agv_dev_vendor:/var/www/html/vendor
+      - agv_dev_node_modules:/var/www/html/node_modules
+    command:
+      - sh
+      - -c
+      - "rm -f public/hot && npx concurrently -n app,vite -c blue,magenta 'php artisan serve --host=0.0.0.0 --port=8000' 'npm run dev -- --host 0.0.0.0 --port 5173'"
+
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    container_name: agv-dashboard-tunnel
+    restart: unless-stopped
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --url
+      - http://${TUNNEL_TARGET:-app}:8000
+
+volumes:
+  agv_sqlite_data:
+  agv_storage_public:
+  agv_dev_vendor:
+  agv_dev_node_modules:
