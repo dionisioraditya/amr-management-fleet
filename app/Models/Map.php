@@ -33,6 +33,7 @@ class Map extends Model
     protected $appends = [
         'image_url',
         'keepout_url',
+        'has_original_backup',
     ];
 
     protected function casts(): array
@@ -81,6 +82,17 @@ class Map extends Model
         }
 
         return null;
+    }
+
+    public function getHasOriginalBackupAttribute(): bool
+    {
+        if (! $this->image_path) {
+            return false;
+        }
+
+        $backupPng = dirname($this->image_path).'/original_backup.png';
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->exists($backupPng);
     }
 
     public function waypoints(): HasMany

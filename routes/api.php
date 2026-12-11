@@ -25,6 +25,7 @@ Route::post('maps/upload-package', [MapController::class, 'uploadPackage'])->nam
 Route::get('maps/{map}/export-package', [MapController::class, 'exportPackage'])->name('maps.export-package');
 Route::post('maps/{map}/activate', [MapController::class, 'activate'])->name('maps.activate');
 Route::post('maps/{map}/raster', [MapController::class, 'updateRaster'])->name('maps.raster.update');
+Route::post('maps/{map}/raster/restore', [MapController::class, 'restoreRaster'])->name('maps.raster.restore');
 Route::apiResource('maps', MapController::class);
 
 // 3. Waypoints (nested under map for creation/list, direct for edit/delete)

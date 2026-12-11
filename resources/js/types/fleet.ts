@@ -83,6 +83,7 @@ export interface FacilityMap {
     image_path: string;
     image_url?: string | null;
     keepout_url?: string | null;
+    has_original_backup?: boolean;
     width_px?: number | null;
     height_px?: number | null;
     resolution: number;

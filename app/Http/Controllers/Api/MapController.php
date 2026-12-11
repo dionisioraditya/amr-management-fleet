@@ -264,6 +264,33 @@ class MapController extends Controller
     }
 
     /**
+     * Restore a map's raster (.png & .pgm) from its original SLAM backup.
+     */
+    public function restoreRaster(Map $map): JsonResponse
+    {
+        try {
+            $restored = $this->mapPackageService->restoreOriginalRaster($map);
+
+            SystemLog::create([
+                'action' => "Restored original SLAM raster for map '{$restored->name}'",
+                'level' => 'warning',
+                'context' => ['map_id' => $restored->id],
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => "Restored '{$restored->name}' to original SLAM raster.",
+                'data' => $restored,
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
      * Remove the specified map.
      */
     public function destroy(Map $map): JsonResponse

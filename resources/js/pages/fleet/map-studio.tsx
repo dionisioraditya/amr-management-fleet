@@ -98,6 +98,7 @@ export default function MapStudio({
                         map={pixelEditor.editingMap}
                         canvasRef={pixelEditor.canvasRef}
                         isImageLoaded={pixelEditor.isImageLoaded}
+                        isComparing={pixelEditor.isComparing}
                         activeTool={pixelEditor.activeTool}
                         shapeDraft={pixelEditor.shapeDraft}
                         brushMode={pixelEditor.brushMode}
@@ -188,9 +189,13 @@ export default function MapStudio({
                             historyCount={pixelEditor.historyCount}
                             onUndo={pixelEditor.undo}
                             onRedo={pixelEditor.redo}
+                            isComparing={pixelEditor.isComparing}
+                            onCompareChange={pixelEditor.setIsComparing}
                             isDirty={pixelEditor.isDirty}
                             isSaving={pixelEditor.isSaving}
+                            isRestoring={pixelEditor.isRestoring}
                             onSave={pixelEditor.saveEditedMap}
+                            onRestoreOriginal={pixelEditor.restoreOriginalMap}
                             onClose={pixelEditor.closeEditor}
                         />
                     ) : (

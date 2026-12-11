@@ -668,6 +668,52 @@ class MapPackageService
     }
 
     /**
+     * Restore a map's raster (.png and .pgm) from its first-edit original SLAM backup.
+     */
+    public function restoreOriginalRaster(Map $map): Map
+    {
+        if (! $map->image_path) {
+            throw new InvalidArgumentException('Map does not have a raster image file on disk.');
+        }
+
+        $disk = Storage::disk('public');
+        $dir = dirname($map->image_path);
+        $backupPng = $dir.'/original_backup.png';
+
+        if (! $disk->exists($backupPng)) {
+            throw new InvalidArgumentException('No original SLAM backup found for this map.');
+        }
+
+        $disk->copy($backupPng, $map->image_path);
+
+        $backupPgm = $dir.'/original_backup.pgm';
+        if ($map->raw_pgm_path && $disk->exists($backupPgm)) {
+            $disk->copy($backupPgm, $map->raw_pgm_path);
+        } elseif ($map->raw_pgm_path) {
+            $im = @imagecreatefrompng($disk->path($map->image_path));
+            if ($im !== false) {
+                $this->writeBinaryPgmFromGd($im, imagesx($im), imagesy($im), $disk->path($map->raw_pgm_path));
+                imagedestroy($im);
+            }
+        }
+
+        $size = @getimagesize($disk->path($map->image_path));
+        if (is_array($size)) {
+            $map->width_px = (int) $size[0];
+            $map->height_px = (int) $size[1];
+        }
+        $map->touch();
+        $map->save();
+
+        $relations = ['waypoints', 'pathplans'];
+        if (\Illuminate\Support\Facades\Schema::hasTable('keepout_zones')) {
+            $relations[] = 'keepoutZones';
+        }
+
+        return $map->fresh($relations)->loadCount($relations);
+    }
+
+    /**
      * Encode a GD image resource as a ROS 2 Nav2 compatible binary P5 PGM file.
      */
     protected function writeBinaryPgmFromGd(\GdImage $im, int $width, int $height, string $destPgmPath): void

@@ -7,6 +7,7 @@ import {
     type MapBrushShape,
     type MapEditorTool,
 } from '@/types/map-editor';
+import { MapEditorHistoryCard } from './MapEditorHistoryCard';
 import { MapEditorSmartCleanupCard } from './MapEditorSmartCleanupCard';
 
 interface MapEditorSidebarProps {
@@ -29,39 +30,24 @@ interface MapEditorSidebarProps {
     historyCount: number;
     onUndo: () => void;
     onRedo: () => void;
+    isComparing: boolean;
+    onCompareChange: (comparing: boolean) => void;
     isDirty: boolean;
     isSaving: boolean;
+    isRestoring: boolean;
     onSave: () => void;
+    onRestoreOriginal: () => void;
     onClose: () => void;
 }
 
-export function MapEditorSidebar({
-    map,
-    activeTool,
-    onActiveToolChange,
-    brushMode,
-    onBrushModeChange,
-    brushSize,
-    onBrushSizeChange,
-    brushShape,
-    onBrushShapeChange,
-    despeckleMaxPx,
-    onDespeckleMaxPxChange,
-    onAutoDespeckle,
-    isImageLoaded,
-    canUndo,
-    canRedo,
-    historyCursor,
-    historyCount,
-    onUndo,
-    onRedo,
-    isDirty,
-    isSaving,
-    onSave,
-    onClose,
-}: MapEditorSidebarProps) {
+export function MapEditorSidebar(props: MapEditorSidebarProps) {
+    const {
+        map, activeTool, onActiveToolChange, brushMode, onBrushModeChange,
+        brushSize, onBrushSizeChange, brushShape, onBrushShapeChange,
+        despeckleMaxPx, onDespeckleMaxPxChange, onAutoDespeckle, isImageLoaded,
+        isDirty, isSaving,
+    } = props;
     const brushMeters = (brushSize * (map.resolution || 0.05)).toFixed(2);
-    const totalUndoSteps = Math.max(0, historyCount - 1);
 
     return (
         <div className="flex flex-col gap-space-md p-margin-lg">
@@ -88,12 +74,10 @@ export function MapEditorSidebar({
                     </div>
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={props.onClose}
                         className="flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-surface-container-low px-2.5 py-1.5 font-label-sm text-xs font-semibold text-on-surface transition hover:bg-surface-container-high"
                     >
-                        <span className="material-symbols-outlined text-[16px]">
-                            arrow_back
-                        </span>
+                        <span className="material-symbols-outlined text-[16px]">arrow_back</span>
                         <span>Back</span>
                     </button>
                 </div>
@@ -136,39 +120,27 @@ export function MapEditorSidebar({
                     ROS 2 Occupancy Brush
                 </div>
                 <div className="space-y-2">
-                    {MAP_BRUSH_OPTIONS.map((opt) => {
-                        const active = brushMode === opt.mode;
-
-                        return (
-                            <button
-                                key={opt.mode}
-                                type="button"
-                                onClick={() => onBrushModeChange(opt.mode)}
-                                className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border p-2.5 text-left transition-all ${
-                                    active
-                                        ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
-                                        : 'border-slate-200/80 bg-surface-container-low/50 hover:border-slate-300'
-                                }`}
-                            >
-                                <span
-                                    className={`h-6 w-6 shrink-0 rounded-md ${opt.swatchClass}`}
-                                />
-                                <div className="min-w-0 flex-1">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="font-headline-sm text-xs font-bold text-on-surface">
-                                            {opt.label}
-                                        </span>
-                                        <span className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[9px] font-bold text-tertiary">
-                                            VAL {opt.rosValue}
-                                        </span>
-                                    </div>
-                                    <p className="mt-0.5 font-body-sm text-[11px] text-tertiary">
-                                        {opt.desc}
-                                    </p>
+                    {MAP_BRUSH_OPTIONS.map((opt) => (
+                        <button
+                            key={opt.mode}
+                            type="button"
+                            onClick={() => onBrushModeChange(opt.mode)}
+                            className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border p-2.5 text-left transition-all ${
+                                brushMode === opt.mode
+                                    ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
+                                    : 'border-slate-200/80 bg-surface-container-low/50 hover:border-slate-300'
+                            }`}
+                        >
+                            <span className={`h-6 w-6 shrink-0 rounded-md ${opt.swatchClass}`} />
+                            <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-headline-sm text-xs font-bold text-on-surface">{opt.label}</span>
+                                    <span className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[9px] font-bold text-tertiary">VAL {opt.rosValue}</span>
                                 </div>
-                            </button>
-                        );
-                    })}
+                                <p className="mt-0.5 font-body-sm text-[11px] text-tertiary">{opt.desc}</p>
+                            </div>
+                        </button>
+                    ))}
                 </div>
             </div>
 
@@ -184,11 +156,7 @@ export function MapEditorSidebar({
                         </span>
                     </div>
                     <input
-                        type="range"
-                        min={1}
-                        max={30}
-                        step={1}
-                        value={brushSize}
+                        type="range" min={1} max={30} step={1} value={brushSize}
                         onChange={(e) => onBrushSizeChange(Number(e.target.value))}
                         className="w-full cursor-pointer accent-primary"
                     />
@@ -222,40 +190,28 @@ export function MapEditorSidebar({
                 isSaving={isSaving}
             />
 
-            {/* History & Save */}
-            <div className="rounded-xl border border-slate-200/80 bg-white p-space-md shadow-xs">
-                <div className="mb-2.5 flex items-center justify-between">
-                    <span className="font-label-sm text-[10px] font-bold tracking-wider text-primary uppercase">
-                        History & Persistence
-                    </span>
-                    <span className="font-mono text-[10px] text-tertiary">
-                        Step {historyCursor}/{totalUndoSteps}
-                    </span>
-                </div>
-                <div className="mb-3 grid grid-cols-2 gap-2">
-                    <button type="button" disabled={!canUndo} onClick={onUndo} className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-surface-container-low px-3 py-2 font-label-sm text-xs font-semibold text-on-surface transition hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40">
-                        <span className="material-symbols-outlined text-[16px]">undo</span>
-                        <span>Undo</span>
-                    </button>
-                    <button type="button" disabled={!canRedo} onClick={onRedo} className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-surface-container-low px-3 py-2 font-label-sm text-xs font-semibold text-on-surface transition hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40">
-                        <span className="material-symbols-outlined text-[16px]">redo</span>
-                        <span>Redo</span>
-                    </button>
-                </div>
-                <div className="flex items-center gap-2">
-                    <button type="button" disabled={isSaving || !isDirty} onClick={onSave} className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 font-label-md text-xs font-bold tracking-wider text-white uppercase shadow-xs transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
-                        <span className="material-symbols-outlined text-[16px]">save</span>
-                        <span>{isSaving ? 'Syncing...' : 'Save (.png + .pgm)'}</span>
-                    </button>
-                    <button type="button" disabled={isSaving} onClick={onClose} className="cursor-pointer rounded-xl border border-slate-200 px-3.5 py-2.5 font-label-md text-xs font-semibold text-on-surface-variant transition hover:bg-surface-container-low">
-                        Cancel
-                    </button>
-                </div>
-            </div>
+            <MapEditorHistoryCard
+                canUndo={props.canUndo}
+                canRedo={props.canRedo}
+                historyCursor={props.historyCursor}
+                historyCount={props.historyCount}
+                onUndo={props.onUndo}
+                onRedo={props.onRedo}
+                isComparing={props.isComparing}
+                onCompareChange={props.onCompareChange}
+                isDirty={isDirty}
+                isSaving={isSaving}
+                isRestoring={props.isRestoring}
+                hasOriginalBackup={Boolean(map.has_original_backup)}
+                onSave={props.onSave}
+                onRestoreOriginal={props.onRestoreOriginal}
+                onClose={props.onClose}
+            />
+
             <div className="rounded-xl border border-slate-200/60 bg-white/80 px-3.5 py-2.5 font-mono text-[10px] text-tertiary">
-                <div>• B / L / R / G: Brush, Line, Box Fill, Flood Fill (Shift = 45°/90°)</div>
+                <div>• B/L/R/G: Tool • E/W/U: Eraser/Wall/Unknown • [ / ]: Size</div>
+                <div>• Hold C: Peek Original • Ctrl+Z / Ctrl+Shift+Z: Undo / Redo</div>
                 <div>• Scroll: Zoom • Space + Drag / Middle Click: Pan</div>
-                <div>• Ctrl+Z / Ctrl+Shift+Z: Undo / Redo stroke</div>
             </div>
         </div>
     );

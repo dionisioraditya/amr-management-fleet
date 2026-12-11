@@ -14,6 +14,7 @@ interface MapPixelEditorCanvasProps {
     map: FacilityMap;
     canvasRef: React.RefObject<HTMLCanvasElement | null>;
     isImageLoaded: boolean;
+    isComparing: boolean;
     activeTool: MapEditorTool;
     shapeDraft: MapShapeDraft | null;
     brushMode: MapBrushMode;
@@ -30,6 +31,7 @@ export function MapPixelEditorCanvas({
     map,
     canvasRef,
     isImageLoaded,
+    isComparing,
     activeTool,
     shapeDraft,
     brushMode,
@@ -220,7 +222,14 @@ export function MapPixelEditorCanvas({
                 pan={pan}
                 zoom={zoom}
             />
-            {hoverClient && !spacePressed && !isPanning && isImageLoaded && activeTool !== 'rect' && activeTool !== 'fill' && (
+            {isComparing && (
+                <div className="pointer-events-none absolute top-4 left-[580px] right-4 z-20 flex justify-center">
+                    <span className="rounded-full border border-amber-300 bg-amber-50/95 px-4 py-1.5 font-mono text-xs font-bold tracking-wider text-amber-900 shadow-md backdrop-blur-md">
+                        PEEKING ORIGINAL (BEFORE EDIT)
+                    </span>
+                </div>
+            )}
+            {hoverClient && !spacePressed && !isPanning && isImageLoaded && !isComparing && activeTool !== 'rect' && activeTool !== 'fill' && (
                 <div
                     className="pointer-events-none fixed z-10 border-2 border-primary shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
                     style={{
