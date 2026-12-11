@@ -229,6 +229,41 @@ class MapController extends Controller
     }
 
     /**
+     * Save an edited raster PNG from the Map Pixel Editor and sync its .pgm file.
+     */
+    public function updateRaster(Request $request, Map $map): JsonResponse
+    {
+        $request->validate([
+            'image' => ['required', 'file', 'mimes:png', 'max:51200'],
+        ]);
+
+        try {
+            $updated = $this->mapPackageService->saveEditedRaster($map, $request->file('image'));
+
+            SystemLog::create([
+                'action' => "Updated occupancy raster for map '{$updated->name}' via Map Pixel Editor",
+                'level' => 'info',
+                'context' => [
+                    'map_id' => $updated->id,
+                    'width_px' => $updated->width_px,
+                    'height_px' => $updated->height_px,
+                ],
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => "Map '{$updated->name}' raster updated (.png & .pgm synced).",
+                'data' => $updated,
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
      * Remove the specified map.
      */
     public function destroy(Map $map): JsonResponse

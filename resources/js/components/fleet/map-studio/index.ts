@@ -6,4 +6,6 @@ export * from './MapStudioHeaderCard';
 export * from './MapOriginCalibrationCard';
 export * from './MapStudioZoneManagerCard';
 export * from './MapCatalogListCard';
+export * from './MapStudioCatalogSidebar';
 export * from './MapPackageModal';
+export * from './editor';

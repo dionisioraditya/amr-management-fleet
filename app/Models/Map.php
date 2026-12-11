@@ -62,7 +62,9 @@ class Map extends Model
         }
 
         if (\Illuminate\Support\Facades\Storage::disk('public')->exists($this->image_path)) {
-            return '/storage/'.ltrim($this->image_path, '/');
+            $version = \Illuminate\Support\Facades\Storage::disk('public')->lastModified($this->image_path);
+
+            return '/storage/'.ltrim($this->image_path, '/').'?v='.$version;
         }
 
         return null;

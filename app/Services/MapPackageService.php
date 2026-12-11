@@ -612,6 +612,91 @@ class MapPackageService
     }
 
     /**
+     * Save an edited raster PNG from the Map Pixel Editor, auto-backing up the original
+     * on first edit and synchronizing the binary P5 .pgm file for Nav2 compatibility.
+     */
+    public function saveEditedRaster(Map $map, UploadedFile $imageFile): Map
+    {
+        if (! $map->image_path || ! Storage::disk('public')->exists($map->image_path)) {
+            throw new InvalidArgumentException('Map does not have a raster image file on disk.');
+        }
+
+        $disk = Storage::disk('public');
+        $dir = dirname($map->image_path);
+
+        // Auto-backup originals on first edit so raw SLAM data is preserved
+        $backupPng = $dir.'/original_backup.png';
+        if (! $disk->exists($backupPng)) {
+            $disk->copy($map->image_path, $backupPng);
+        }
+
+        if ($map->raw_pgm_path && $disk->exists($map->raw_pgm_path)) {
+            $backupPgm = $dir.'/original_backup.pgm';
+            if (! $disk->exists($backupPgm)) {
+                $disk->copy($map->raw_pgm_path, $backupPgm);
+            }
+        }
+
+        $im = @imagecreatefrompng($imageFile->getRealPath());
+        if ($im === false) {
+            throw new InvalidArgumentException('Invalid PNG raster uploaded.');
+        }
+
+        $width = imagesx($im);
+        $height = imagesy($im);
+
+        $destPngPath = $disk->path($map->image_path);
+        imagepng($im, $destPngPath, 0);
+
+        $pgmRelPath = $map->raw_pgm_path ?: $dir.'/map.pgm';
+        $destPgmPath = $disk->path($pgmRelPath);
+        $this->writeBinaryPgmFromGd($im, $width, $height, $destPgmPath);
+        imagedestroy($im);
+
+        $map->width_px = $width;
+        $map->height_px = $height;
+        $map->raw_pgm_path = $pgmRelPath;
+        $map->touch();
+        $map->save();
+
+        $relations = ['waypoints', 'pathplans'];
+        if (\Illuminate\Support\Facades\Schema::hasTable('keepout_zones')) {
+            $relations[] = 'keepoutZones';
+        }
+
+        return $map->fresh($relations)->loadCount($relations);
+    }
+
+    /**
+     * Encode a GD image resource as a ROS 2 Nav2 compatible binary P5 PGM file.
+     */
+    protected function writeBinaryPgmFromGd(\GdImage $im, int $width, int $height, string $destPgmPath): void
+    {
+        File::ensureDirectoryExists(dirname($destPgmPath));
+        $fp = fopen($destPgmPath, 'wb');
+        if ($fp === false) {
+            throw new RuntimeException("Unable to open PGM destination for writing: {$destPgmPath}");
+        }
+
+        fwrite($fp, "P5\n{$width} {$height}\n255\n");
+
+        for ($y = 0; $y < $height; $y++) {
+            $rowBytes = '';
+            for ($x = 0; $x < $width; $x++) {
+                $rgb = imagecolorat($im, $x, $y);
+                $r = ($rgb >> 16) & 0xFF;
+                $g = ($rgb >> 8) & 0xFF;
+                $b = $rgb & 0xFF;
+                $gray = (int) round(0.299 * $r + 0.587 * $g + 0.114 * $b);
+                $rowBytes .= chr($gray);
+            }
+            fwrite($fp, $rowBytes);
+        }
+
+        fclose($fp);
+    }
+
+    /**
      * Safely parse a YAML file, sanitizing `.nan` / `nan` tokens produced by map_saver_cli if any.
      *
      * @return array<string, mixed>|null

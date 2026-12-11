@@ -9,6 +9,7 @@ interface MapCatalogListCardProps {
     onExportZip: (map: FacilityMap) => void;
     onDownloadYaml: (map: FacilityMap) => void;
     onEditMap: (map: FacilityMap) => void;
+    onOpenPixelEditor: (map: FacilityMap) => void;
     onDeleteMap: (map: FacilityMap) => void;
 }
 
@@ -20,6 +21,7 @@ export function MapCatalogListCard({
     onExportZip,
     onDownloadYaml,
     onEditMap,
+    onOpenPixelEditor,
     onDeleteMap,
 }: MapCatalogListCardProps) {
     return (
@@ -169,6 +171,21 @@ export function MapCatalogListCard({
                                 >
                                     <span className="material-symbols-outlined text-[16px]">
                                         file_download
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={!map.image_url}
+                                    onClick={() => onOpenPixelEditor(map)}
+                                    className="cursor-pointer rounded p-1 text-on-surface-variant hover:bg-surface-container-high hover:text-primary disabled:cursor-not-allowed disabled:opacity-35"
+                                    title={
+                                        map.image_url
+                                            ? 'Open Map Pixel Editor (Clean Noise / Draw Walls)'
+                                            : 'Pixel editor requires a raster (.pgm/.png) map'
+                                    }
+                                >
+                                    <span className="material-symbols-outlined text-[16px]">
+                                        edit
                                     </span>
                                 </button>
                                 <button
