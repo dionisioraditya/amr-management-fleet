@@ -178,6 +178,10 @@ export default function MapStudio({
                             onBrushSizeChange={pixelEditor.setBrushSize}
                             brushShape={pixelEditor.brushShape}
                             onBrushShapeChange={pixelEditor.setBrushShape}
+                            despeckleMaxPx={pixelEditor.despeckleMaxPx}
+                            onDespeckleMaxPxChange={pixelEditor.setDespeckleMaxPx}
+                            onAutoDespeckle={pixelEditor.runAutoDespeckle}
+                            isImageLoaded={pixelEditor.isImageLoaded}
                             canUndo={pixelEditor.canUndo}
                             canRedo={pixelEditor.canRedo}
                             historyCursor={pixelEditor.historyCursor}

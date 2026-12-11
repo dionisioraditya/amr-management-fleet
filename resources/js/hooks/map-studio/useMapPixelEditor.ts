@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { canvasToPngBlob, drawBrushStroke } from '@/lib/map-editor/pixel-brush';
+import { despeckleOccupiedNoise, floodFillRegion } from '@/lib/map-editor/pixel-cleanup';
 import { drawFilledRect, snapLineEndpoint } from '@/lib/map-editor/pixel-shapes';
 import type { FacilityMap } from '@/types';
 import {
@@ -29,6 +30,7 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
     const [brushMode, setBrushMode] = useState<MapBrushMode>('free');
     const [brushSize, setBrushSize] = useState<number>(4);
     const [brushShape, setBrushShape] = useState<MapBrushShape>('circle');
+    const [despeckleMaxPx, setDespeckleMaxPx] = useState<number>(4);
     const [shapeDraft, setShapeDraft] = useState<MapShapeDraft | null>(null);
     const [isDirty, setIsDirty] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -126,6 +128,7 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
             if (key === 'b') setActiveTool('brush');
             else if (key === 'l') setActiveTool('line');
             else if (key === 'r') setActiveTool('rect');
+            else if (key === 'g') setActiveTool('fill');
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
@@ -158,9 +161,18 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
 
     const beginStroke = useCallback((px: number, py: number) => {
         if (!isImageLoaded) return;
-        isDrawingRef.current = true;
         const pt = { x: px, y: py };
 
+        if (activeTool === 'fill') {
+            const buffer = workingImageRef.current;
+            const ctx = canvasRef.current?.getContext('2d', { willReadFrequently: true });
+            if (!buffer || !ctx) return;
+            const filled = floodFillRegion(buffer.data, buffer.width, buffer.height, px, py, ROS_OCCUPANCY_VALUE[brushMode]);
+            if (filled > 0) { ctx.putImageData(buffer, 0, 0); pushHistorySnapshot(buffer); }
+            return;
+        }
+
+        isDrawingRef.current = true;
         if (activeTool === 'brush') {
             lastPixelRef.current = pt;
             paintSegment(pt, pt);
@@ -169,7 +181,7 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
         const draft = { start: pt, end: pt };
         shapeDraftRef.current = draft;
         setShapeDraft(draft);
-    }, [isImageLoaded, activeTool, paintSegment]);
+    }, [isImageLoaded, activeTool, brushMode, paintSegment, pushHistorySnapshot]);
 
     const continueStroke = useCallback((px: number, py: number, shiftKey = false) => {
         if (!isDrawingRef.current) return;
@@ -241,9 +253,24 @@ export function useMapPixelEditor({ onMapSaved }: UseMapPixelEditorOptions) {
         finally { setIsSaving(false); }
     }, [editingMap, onMapSaved]);
 
+    const runAutoDespeckle = useCallback(() => {
+        const buffer = workingImageRef.current;
+        const ctx = canvasRef.current?.getContext('2d', { willReadFrequently: true });
+        if (!buffer || !ctx || !isImageLoaded) return;
+        const { removedClusters, removedPixels } = despeckleOccupiedNoise(buffer.data, buffer.width, buffer.height, despeckleMaxPx);
+        if (removedPixels > 0) {
+            ctx.putImageData(buffer, 0, 0);
+            pushHistorySnapshot(buffer);
+            toast.success(`Cleared ${removedClusters} noise clusters (${removedPixels} px).`);
+        } else {
+            toast.info(`No isolated speckles <= ${despeckleMaxPx} px found.`);
+        }
+    }, [isImageLoaded, despeckleMaxPx, pushHistorySnapshot]);
+
     return {
         editingMap, canvasRef, activeTool, setActiveTool, shapeDraft,
         brushMode, setBrushMode, brushSize, setBrushSize, brushShape, setBrushShape,
+        despeckleMaxPx, setDespeckleMaxPx, runAutoDespeckle,
         isDirty, isSaving, isImageLoaded, canUndo: historyCursor > 0,
         canRedo: historyCursor < historyCount - 1, historyCursor, historyCount,
         openEditor, closeEditor, beginStroke, continueStroke, endStroke, undo, redo, saveEditedMap,

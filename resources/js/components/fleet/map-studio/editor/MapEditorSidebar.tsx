@@ -7,6 +7,7 @@ import {
     type MapBrushShape,
     type MapEditorTool,
 } from '@/types/map-editor';
+import { MapEditorSmartCleanupCard } from './MapEditorSmartCleanupCard';
 
 interface MapEditorSidebarProps {
     map: FacilityMap;
@@ -18,6 +19,10 @@ interface MapEditorSidebarProps {
     onBrushSizeChange: (size: number) => void;
     brushShape: MapBrushShape;
     onBrushShapeChange: (shape: MapBrushShape) => void;
+    despeckleMaxPx: number;
+    onDespeckleMaxPxChange: (val: number) => void;
+    onAutoDespeckle: () => void;
+    isImageLoaded: boolean;
     canUndo: boolean;
     canRedo: boolean;
     historyCursor: number;
@@ -40,6 +45,10 @@ export function MapEditorSidebar({
     onBrushSizeChange,
     brushShape,
     onBrushShapeChange,
+    despeckleMaxPx,
+    onDespeckleMaxPxChange,
+    onAutoDespeckle,
+    isImageLoaded,
     canUndo,
     canRedo,
     historyCursor,
@@ -102,21 +111,20 @@ export function MapEditorSidebar({
                         </span>
                     )}
                 </div>
-                <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-surface-container-low p-1">
+                <div className="grid grid-cols-4 gap-1 rounded-xl bg-surface-container-low p-1">
                     {MAP_EDITOR_TOOL_OPTIONS.map((opt) => (
                         <button
                             key={opt.tool}
                             type="button"
                             onClick={() => onActiveToolChange(opt.tool)}
-                            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-label-sm text-xs transition ${
+                            className={`flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1.5 font-label-sm text-[11px] transition ${
                                 activeTool === opt.tool
                                     ? 'bg-primary font-bold text-white shadow-2xs'
                                     : 'text-on-surface-variant hover:text-on-surface'
                             }`}
                         >
                             <span className="material-symbols-outlined text-[15px]">{opt.icon}</span>
-                            <span>{opt.label}</span>
-                            <span className="font-mono text-[9px] opacity-75">({opt.shortcut})</span>
+                            <span>{opt.label} ({opt.shortcut})</span>
                         </button>
                     ))}
                 </div>
@@ -165,7 +173,7 @@ export function MapEditorSidebar({
             </div>
 
             {/* Brush Size & Shape */}
-            {activeTool !== 'rect' && (
+            {activeTool !== 'rect' && activeTool !== 'fill' && (
                 <div className="rounded-xl border border-slate-200/80 bg-white p-space-md shadow-xs">
                     <div className="mb-2 flex items-center justify-between">
                         <span className="font-label-sm text-[10px] font-bold tracking-wider text-primary uppercase">
@@ -206,6 +214,14 @@ export function MapEditorSidebar({
                 </div>
             )}
 
+            <MapEditorSmartCleanupCard
+                despeckleMaxPx={despeckleMaxPx}
+                onDespeckleMaxPxChange={onDespeckleMaxPxChange}
+                onAutoDespeckle={onAutoDespeckle}
+                isImageLoaded={isImageLoaded}
+                isSaving={isSaving}
+            />
+
             {/* History & Save */}
             <div className="rounded-xl border border-slate-200/80 bg-white p-space-md shadow-xs">
                 <div className="mb-2.5 flex items-center justify-between">
@@ -237,7 +253,7 @@ export function MapEditorSidebar({
                 </div>
             </div>
             <div className="rounded-xl border border-slate-200/60 bg-white/80 px-3.5 py-2.5 font-mono text-[10px] text-tertiary">
-                <div>• B / L / R: Switch Brush, Line, Box Fill (Shift = 45°/90° Line)</div>
+                <div>• B / L / R / G: Brush, Line, Box Fill, Flood Fill (Shift = 45°/90°)</div>
                 <div>• Scroll: Zoom • Space + Drag / Middle Click: Pan</div>
                 <div>• Ctrl+Z / Ctrl+Shift+Z: Undo / Redo stroke</div>
             </div>

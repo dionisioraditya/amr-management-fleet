@@ -220,7 +220,7 @@ export function MapPixelEditorCanvas({
                 pan={pan}
                 zoom={zoom}
             />
-            {hoverClient && !spacePressed && !isPanning && isImageLoaded && activeTool !== 'rect' && (
+            {hoverClient && !spacePressed && !isPanning && isImageLoaded && activeTool !== 'rect' && activeTool !== 'fill' && (
                 <div
                     className="pointer-events-none fixed z-10 border-2 border-primary shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
                     style={{

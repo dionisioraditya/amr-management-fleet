@@ -30,7 +30,7 @@ export function MapEditorGhostOverlay({
     pan,
     zoom,
 }: MapEditorGhostOverlayProps) {
-    if (!shapeDraft || activeTool === 'brush' || !canvasWidth || !canvasHeight) {
+    if (!shapeDraft || activeTool === 'brush' || activeTool === 'fill' || !canvasWidth || !canvasHeight) {
         return null;
     }
 

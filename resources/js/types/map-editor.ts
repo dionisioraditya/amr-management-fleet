@@ -2,7 +2,7 @@ export type MapBrushMode = 'free' | 'occupied' | 'unknown';
 
 export type MapBrushShape = 'circle' | 'square';
 
-export type MapEditorTool = 'brush' | 'line' | 'rect';
+export type MapEditorTool = 'brush' | 'line' | 'rect' | 'fill';
 
 export interface MapPixelCoord {
     x: number;
@@ -35,6 +35,7 @@ export const MAP_EDITOR_TOOL_OPTIONS: Array<{
     { tool: 'brush', label: 'Brush', shortcut: 'B', icon: 'brush' },
     { tool: 'line', label: 'Line', shortcut: 'L', icon: 'diagonal_line' },
     { tool: 'rect', label: 'Box Fill', shortcut: 'R', icon: 'rectangle' },
+    { tool: 'fill', label: 'Fill', shortcut: 'G', icon: 'format_color_fill' },
 ];
 
 export const MAP_BRUSH_OPTIONS: Array<{
